@@ -1,11 +1,18 @@
-# Project Shaping Document Template (Living Document)
+# Project Shaping Document Template (Living Document — Track A: Greenfield)
 
-Create this document at **Gate 1** (default path:
-`docs/shaping/<project-slug>.md`) and update it progressively at **Gates 2, 3,
-4, and 5**. Always re-read the file from disk before editing in case the user
-made manual edits between rounds. Omit sections that genuinely do not apply
-(note briefly why rather than leaving empty stubs). Write in the user's
-language.
+Create this document at **Gate A1** (default path:
+`docs/shaping/<project-slug>.md`) and update it progressively at **Gates A2, A3,
+A4, and A5**. Always re-read the file from disk before editing in case the user
+made manual edits.
+
+- **Per-round persistence:** Update `## Session State` after every round once
+  the file exists so pauses/compactions never lose decisions or open frontier.
+- **Section hygiene:** Omit sections that genuinely do not apply (note briefly
+  why); upcoming-gate sections keep their `*(Populated at Gate ...)*` marker
+  until that gate is reached. Write in the user's language.
+
+*(For Brownfield / Enterprise Features or Hybrid initiatives, use
+[feature-rfc-template.md](./feature-rfc-template.md) instead.)*
 
 ---
 
@@ -14,20 +21,29 @@ language.
 
 | Field | Value |
 | :--- | :--- |
-| **Status** | `In Progress (Gate 1)` / `Shaped — Ready for Slicing` |
+| **Status** | `In Progress (Gate A1)` / `Shaped — Ready for Slicing` |
+| **Track** | `Greenfield (Track A)` |
 | **Date** | YYYY-MM-DD |
 | **Scale Tier & Appetite** | <e.g., Tier 1 MVP / Tier 2 Growth — 6-week v1> |
 | **Team & Ops Budget** | <e.g., 2 engineers, managed cloud services preferred> |
-| **Primary Stack / Cloud** | <e.g., TypeScript, PostgreSQL, Redis, AWS> |
+| **Primary Stack / Cloud** | <Populated at Gate A2 — e.g., TypeScript, PostgreSQL, Redis, AWS> |
+
+## Session State
+
+> Updated after every round. Delete or collapse into a 1-line archive note once Status becomes `Shaped — Ready for Slicing`.
+
+- **Current Stage & Round:** <e.g., Stage A2 — Round 1>
+- **Decisions Locked Since Last Gate:** <Bullet list of settled answers not yet merged into body sections>
+- **Open Frontier:** <Remaining unanswered decisions for the current stage>
 
 ---
 
 ## 1. Executive Summary & Problem Statement
 
-- **Problem:** <What problem are we solving and for whom?>
-- **Proposed Solution:** <2–4 sentence summary of the system shape and core architectural philosophy.>
-- **Key Architectural Priorities:** <Top 3 qualities this design optimizes for.>
-- **Top 2–3 Architectural Risk Seams:** <The hardest / most load-bearing parts of this system that drove our deepest design decisions.>
+- **Problem** *(Gate A1)*: <What problem are we solving and for whom?>
+- **Key Architectural Priorities** *(Gate A1)*: <Top 3 qualities this design optimizes for.>
+- **Top 2–3 Architectural Risk Seams** *(Provisional at Gate A1; reconfirmed at Gate A2)*: <The hardest / most load-bearing parts of this system driving Design Twice.>
+- **Proposed Solution** *(Gate A2)*: <2–4 sentence summary of the settled system shape and core architectural philosophy.>
 
 ---
 
@@ -73,7 +89,7 @@ language.
 
 ## 5. Capacity Planning & Back-of-the-Envelope Estimates
 
-> State all input assumptions explicitly so math can be updated if traffic shifts.
+> State all input assumptions explicitly; cite current provider docs (`L2`) or tag unverified quotas/pricing as `[L1 Assumption]`.
 
 - **Traffic & QPS:** <Avg/peak read & write QPS calculation>
 - **Structured Storage:** <Record sizes × volume × 2–3x overhead (replicas/indexes/backups) for Year 1 & Year 3>
@@ -95,7 +111,7 @@ language.
 
 ## 7. High-Level Architecture & Data Flows
 
-*(Populated at Gate 2)*
+*(Populated at Gate A2)*
 
 ### System Architecture Diagram
 
@@ -111,6 +127,10 @@ flowchart LR
 ```
 
 *(Replace with the actual settled topology.)*
+
+### Runtime, Language & Platform Stack
+- **Language / Framework / Runtime:** <Choice + justification tied to Stage A1 requirements, team fluency, and ops budget>
+- **Cloud / Hosting & Deployment Posture:** <Managed services / PaaS / cloud choice + trade-offs>
 
 ### Component Boundaries, Seams & Build-vs-Buy
 - **<Component / Module>:** <Responsibility, build vs buy choice, scaling unit, and external seam/interface>
@@ -143,7 +163,7 @@ sequenceDiagram
 
 ## 8. Data Model, Storage & Concurrency
 
-*(Populated at Gate 3)*
+*(Populated at Gate A3)*
 
 ### Core Entities & Relationships
 
@@ -168,7 +188,7 @@ erDiagram
 
 ## 9. API & Event Contracts
 
-*(Populated at Gate 3)*
+*(Populated at Gate A3)*
 
 - **Protocol & Style:** <REST / GraphQL / gRPC / WebSockets / Async Events + why>
 - **AuthN / AuthZ & Rate Limiting:** <Token model, tenant isolation, quotas>
@@ -180,11 +200,20 @@ erDiagram
 | :--- | :--- | :--- | :--- | :--- |
 | | | | | |
 
+### Concrete Seam Sketches (Design Twice — Top 2–3 Risk Seams)
+
+> For each load-bearing seam, document the chosen concrete shape vs the rejected alternative scored on the Canonical 5-Criterion Selection Rubric (single state owner, single way, reader/caller load, boundary discipline & type safety, reversibility).
+
+- **Seam 1 (`<Name>`):**
+  - **Chosen Shape A:** <Core types/signatures snippet + single state owner + caller ergonomics>
+  - **Rejected Shape B:** <Genuine alternative considered and why Shape A won on the 5-criterion rubric>
+  - *(Optional)* **Arena Synthesis Note:** <If `"arena"` replaced Design Twice: lenses used, base chosen, grafted ideas, rejected parts>
+
 ---
 
 ## 10. Bottlenecks, Reliability, Pre-Mortem & Operations
 
-*(Populated at Gate 4)*
+*(Populated at Gate A4)*
 
 ### Bottlenecks & Scaling Strategy
 - **First bottleneck at 2x–10x:** <What saturates first and how we mitigate it>
@@ -229,7 +258,7 @@ erDiagram
 
 ## 12. Future Extensions & Scaling Triggers (Deliberately Deferred)
 
-*(Populated at Gate 5)*
+*(Populated at Gate A5)*
 
 | Deferred Capability / Optimization | Why Deferred in v1 | Trigger Metric to Adopt |
 | :--- | :--- | :--- |
@@ -240,7 +269,7 @@ erDiagram
 
 ## 13. Technical Spikes & Rabbit Holes (Validate Before Full Build)
 
-*(Populated at Gate 5 — omit if zero unverified high-risk assumptions remain)*
+*(Populated at Gate A5 — omit if zero unverified high-risk assumptions remain)*
 
 | Spike / Assumption to Prove | Blast Radius if Wrong | Timebox | Success Criteria |
 | :--- | :--- | :--- | :--- |
@@ -248,19 +277,21 @@ erDiagram
 
 ---
 
-## 14. Implementation Roadmap — Vertical Slices & `/grill-me` Handoff
+## 14. Implementation Roadmap — Vertical Slices & Issue-Level Handoff
 
-*(Populated at Gate 5)*
+*(Populated at Gate A5)*
 
-> Each slice delivers thin, testable end-to-end value and can be handed directly
-> into issue-level `/grill-me` → spec → implementation.
+> Each slice delivers thin, testable end-to-end value and can feed directly into
+> issue-level grilling → spec → implementation.
 
 1. **Slice 1 — <Walking Skeleton & Core Invariant>**
    - **Scope:** <Thin end-to-end flow>
    - **Primary Seams & Test Strategy:** <High-level interface to test through; real DB vs fake external adapters>
+   - **Concrete Proof Step:** <Observable verification beyond "tests pass" (e.g., real end-to-end run showing written records / latency / failure handling)>
    - **Definition of Done:** <Observable verifiable outcome>
 2. **Slice 2 — <Next Core Journey>**
    - **Scope:** ...
    - **Primary Seams & Test Strategy:** ...
+   - **Concrete Proof Step:** ...
    - **Definition of Done:** ...
 ```

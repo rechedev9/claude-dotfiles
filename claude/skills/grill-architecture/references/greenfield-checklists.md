@@ -1,13 +1,16 @@
-# System Design Grilling — Phase Checklists, Capacity Math & Trade-off Catalog
+# Greenfield System Design Grilling — Checklists, Capacity Math & Trade-off Catalog
 
-Reference material for `grill-architecture`. Read the relevant stage section as
-you enter it; adapt depth to the project's **Scale Tier** and **Top 2–3 Risks**.
+Reference material for `grill-architecture` (**Track A: Greenfield / New
+System** and the new-infra blocks of **Track H: Hybrid** mapped in
+[SKILL.md](../SKILL.md)). Uses the **Canonical 5-Criterion Selection Rubric**,
+**Evidence Ladder (`L1`–`L5`)**, and **Probe Safety Boundary** defined in
+[SKILL.md](../SKILL.md).
 
 ---
 
 ## Scale Tier & Grilling Depth Calibration
 
-Set this at the end of Stage 1 to prevent both under-design and over-engineering:
+Set this at the end of Stage A1 to prevent both under-design and over-engineering:
 
 | Scale Tier | Typical Profile | Grilling Rhythm | Default Sweet Spot | Usually Deferred Until Triggered |
 | :--- | :--- | :--- | :--- | :--- |
@@ -15,9 +18,8 @@ Set this at the end of Stage 1 to prevent both under-design and over-engineering
 | **Tier 2: Growth / Prod** | 10k–500k DAU, 50–2k QPS, 3–15 devs | 2–3 rounds/stage; explicit concurrency, caching, failure modes, and FinOps review | Modular monolith or 2–4 domain services, Postgres + read replicas, Redis, managed queue (SQS/PubSub), CDN, dedicated search if justified | Cross-region active-active, custom sharding, self-hosted streaming brokers |
 | **Tier 3: High Scale** | >500k DAU, >2k QPS, global / strict SLA | Deep multi-round grilling across data partitioning, fan-out, multi-region failover, backpressure | Domain services, partitioned/sharded stores, event streaming (Kafka), multi-AZ/multi-region routing, edge compute, strict backpressure | Still require capacity math to justify every distributed component |
 
-### How to "Batch Boring Defaults"
-When several low-risk items in a stage have obvious Tier-appropriate answers,
-bundle them into ONE question instead of burning 5 separate questions:
+### How to "Batch Boring Defaults" (Greenfield)
+Bundle low-risk Tier-appropriate decisions into ONE question:
 > ❓ **Q4 - Boring Defaults Bundle (Tier 1):** For v1 scale, I recommend: (a)
 > cursor pagination with max 100 items, (b) standard JSON error envelope with
 > request IDs, (c) URI versioning `/v1`, (d) IP + user rate limits at the
@@ -27,7 +29,7 @@ bundle them into ONE question instead of burning 5 separate questions:
 
 ---
 
-## Stage 1 Checklist: Requirements, Scope & Capacity Planning
+## Stage A1 Checklist: Requirements, Scope & Capacity Planning
 
 ### Functional Requirements
 - Who are all the **actors** (end users, admins, partners, background jobs,
@@ -45,8 +47,7 @@ bundle them into ONE question instead of burning 5 separate questions:
 - **Latency:** Target p95 / p99 for critical paths (interactive UI <200ms,
   real-time <100ms, async jobs seconds/minutes).
 - **Availability & Durability:** Acceptable downtime/year (99.9% ≈ 8.7h/yr,
-  99.95% ≈ 4.4h/yr, 99.99% ≈ 52m/yr), RPO (acceptable data loss) and RTO
-  (recovery time).
+  99.95% ≈ 4.4h/yr, 99.99% ≈ 52m/yr), RPO and RTO.
 - **Consistency:** Where is **strong consistency** mandatory (payments,
   inventory, auth, quotas) vs where is **eventual consistency** fine (feeds,
   analytics, search indexes, counters)?
@@ -56,27 +57,32 @@ bundle them into ONE question instead of burning 5 separate questions:
   bias, monthly infra ceiling, and **dominant unit-cost drivers** (LLM tokens,
   egress/CDN, storage, third-party API calls per user action).
 
-### Back-of-the-Envelope Capacity Math Formulas
-Always compute these for the user and surface the assumptions:
+### Back-of-the-Envelope Capacity Math & Evidence Verification
+Always compute these for the user and surface input assumptions:
 - **Average QPS:** `daily_requests / 86,400` (approx `daily_requests / 10^5`).
 - **Peak QPS:** `2x to 5x` average QPS (higher for bursty/event-driven domains).
 - **Read vs Write QPS:** Split by read:write ratio to expose write bottlenecks.
-- **Storage Growth:**
-  - `raw_storage = num_records * avg_record_size` (always separate **blob/media**
-    from **structured metadata**!).
-  - Apply **2x–3x multiplier** for replicas, indexes, backups, and versioning.
-  - Project **1-year and 3-year** totals.
-- **Bandwidth & Egress:**
-  - `bandwidth = QPS * avg_payload_bytes` (inbound + outbound).
-  - Flag if egress/CDN or external API/LLM costs dominate unit economics.
-- **Cache Sizing (80/20 rule):**
-  - Memory required for the hot 20% of daily active records/objects.
+- **Storage Growth:** `num_records * avg_record_size` (separate **blob/media**
+  from **structured metadata**), × **2–3x** for replicas/indexes/backups,
+  projected to **Year 1 and Year 3**.
+- **Bandwidth & Egress:** `QPS * avg_payload_bytes` (inbound + outbound); flag
+  if egress or external API/LLM spend dominates unit economics.
+- **Cache Sizing (80/20 rule):** Memory for the hot 20% of daily active set.
+- **Provider Quotas & Pricing Check:** Whenever provider limits, throughput
+  quotas, or unit pricing drive an architectural decision, verify them against
+  current provider documentation (`L2`) or explicitly tag them `[L1 Assumption]`.
+- **Provisional Top 2–3 Risk Seams:** Name the provisional hardest seams at Gate
+  A1 and reconfirm them at Gate A2 once topology settles.
 
 ---
 
-## Stage 2 Checklist: High-Level Architecture & Data Flows
+## Stage A2 Checklist: High-Level Architecture, Stack & Data Flows
 
 ### Core Building Blocks to Evaluate
+- **Runtime, Language & Platform Stack ("Tech Stack Second"):** Explicitly
+  settle primary language(s), framework(s), cloud/hosting platform, and CI/IaC
+  posture — justified by Stage A1 requirements, team fluency, ecosystem fit,
+  and operational budget (never habit).
 - **Build vs Buy:** Auth (Clerk/Auth0/Cognito vs custom), Billing (Stripe),
   Search, Queues, Email/Notifications, Observability. Default to **Buy/Managed**
   for non-differentiating plumbing unless compliance, cost, or core IP demands
@@ -89,25 +95,26 @@ Always compute these for the user and surface the assumptions:
     transactions, clean internal module seams, zero network hop tax, easy
     extraction later).
   - *Microservices* (justify explicitly via independent scaling profile, fault
-    isolation, or multi-team organizational boundaries—never by default).
+    isolation, or multi-team boundaries—never by default).
 - **Async & Eventing:** Queues/brokers (SQS, RabbitMQ, Kafka, Pub/Sub),
   background workers, schedulers, batch pipelines, fan-out strategy (on-write vs
-  on-read vs hybrid for high-fanout entities).
+  on-read vs hybrid).
 - **Caching Layer:** Where (client, CDN, Redis, in-process), pattern
   (cache-aside, read-through, write-through), **TTL**, **eviction policy**, and
   **invalidation strategy** (explicit purge, event-driven, versioned keys).
 - **Real-Time / Sync (if applicable):** Polling vs SSE vs WebSockets,
-  connection routing state (e.g., Redis session map), offline catch-up sync.
+  connection routing state, offline catch-up sync.
 
-### Mandatory Stage 2 Checks
+### Mandatory Stage A2 Checks
 - Trace at least one full **Write Path** and one full **Read Path** end-to-end.
 - Map **CAP / Consistency boundaries** explicitly per subsystem.
 - Isolate external dependencies (payments, LLMs, webhooks, email) behind clean
   **seams/adapters** so core domain logic stays testable and provider-swappable.
+- **Reconfirm Top 2–3 Risk Seams** from Stage A1 now that topology is concrete.
 
 ---
 
-## Stage 3 Checklist: Data Modeling, Storage & API Contracts
+## Stage A3 Checklist: Data Modeling, Storage, Contracts & Design Twice
 
 ### Data Model & Storage
 - Core **domain entities**, primary keys (UUIDv7/ULID/snowflake vs serial),
@@ -122,8 +129,8 @@ Always compute these for the user and surface the assumptions:
     of joins/flexibility.
   - **Document Store (MongoDB, Firestore):** Truly polymorphic nested documents
     with document-scoped access.
-  - **Object/Blob Storage (S3, GCS, R2) + CDN:** Always keep files/media/exports
-    out of the primary DB (use presigned URLs for direct upload/download).
+  - **Object/Blob Storage (S3, GCS, R2) + CDN:** Keep files/media/exports out of
+    the primary DB (use presigned URLs for direct upload/download).
   - **Search Engine (Elasticsearch, OpenSearch, Typesense, Postgres FTS):**
     Full-text, fuzzy, faceted, geo-search; sync via Transactional Outbox or CDC
     (never fragile app-level dual-writes).
@@ -150,9 +157,18 @@ Always compute these for the user and surface the assumptions:
 - **Contracts:** Endpoints/topics, request/response shapes, error semantics,
   cursor vs offset pagination, versioning, auth/tenant isolation, rate limiting.
 
+### Design Twice on the Top 2–3 Risk Seams
+For each confirmed Top Seam, sketch **2+ genuinely distinct concrete shapes**
+(core types/state machine, public signatures, single state owner, boundary
+placement, caller snippet — unimplemented bodies) and compare them using the
+**Canonical 5-Criterion Selection Rubric** in [SKILL.md](../SKILL.md). Offer
+`"arena <seam>"` (protocol in
+[brownfield-checklists.md](./brownfield-checklists.md)) when a core greenfield
+seam is contested or very expensive to change later.
+
 ---
 
-## Stage 4 Checklist: Bottlenecks, Reliability, Failure Modes & Pre-Mortem
+## Stage A4 Checklist: Bottlenecks, Reliability, Failure Modes & Pre-Mortem
 
 ### Bottlenecks & Scaling
 - What saturates first at **2x** and **10x** load?
@@ -173,7 +189,7 @@ Walk through failures relevant to the system's topology:
   exponential backoff + jitter, DLQ + replay, degraded UX)
 - AZ / region outage (only to the extent justified by SLA)
 
-### Adversarial Pre-Mortem (Mandatory in Stage 4)
+### Adversarial Pre-Mortem (Mandatory in Stage A4)
 Ask and pressure-test:
 > *"Fast-forward 6 months after launch. This project failed in production or
 > ground engineering velocity to a halt. What are the top 2–3 most likely root
@@ -199,11 +215,12 @@ Check all three failure axes:
 
 ---
 
-## Stage 5 Checklist: Spikes, Evolution Triggers & Vertical Slices
+## Stage A5 Checklist: Spikes, Evolution Triggers & Vertical Slices
 
-- **Technical Spikes / Rabbit Holes:** Flag any unverified assumption with high
-  blast radius (e.g., third-party throughput limits, query latency on real data
-  shapes, auth/SSO edge cases) as a **1–2 day timeboxed spike** before build.
+- **Technical Spikes / Rabbit Holes:** Any assumption whose Evidence Ladder
+  level is insufficient to rule out a high-blast-radius failure (e.g.,
+  third-party throughput limits, query latency on real data shapes, auth/SSO
+  edge cases) becomes a **1–2 day timeboxed spike** before Slice 1.
 - **10x Evolution Triggers:** Every deferred optimization must carry an explicit
   metric threshold (e.g., *"Extract worker service when background queue lag >
   60s sustained or worker CPU starves API p95"*).
@@ -211,6 +228,6 @@ Check all three failure axes:
   - Thin and **end-to-end testable** (walking skeleton first, then core
     invariants, then secondary journeys & hardening).
   - Anchored to explicit **module seams** (high-leverage interfaces to test
-    through, minimizing brittle mocks).
-  - Scoped cleanly so it can be fed straight into regular `/grill-me` → spec →
-    implementation.
+    through, minimizing brittle mocks) with a **concrete proof step** beyond
+    "tests pass".
+  - Scoped cleanly to feed into issue-level grilling or direct implementation.
