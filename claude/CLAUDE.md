@@ -17,6 +17,23 @@
 - Add `[skip ci]` to a commit only when it changes workflow files and nothing else, and a deploy workflow will start on that push.
 - Do not tell me to wait for PR checks. Run the tests locally before you open or merge a PR.
 
+## Pull requests
+
+### Reason
+- PRs get no hosted CI, so the local gate and the evidence in the body are the only proof the change works.
+
+### Rules
+- The local gate is the repo's `check` script: lint, type check, boundaries, tests and `test:sim`, whichever the repo has. The nightly workflow runs the same script. If a repo has no `check`, add it in your PR and say so.
+- Run `check` on the final commit before you open or merge a PR, and report its result as the PR's checks. If it fails for a reason outside the diff, stop and show me the failing output.
+- In any repo of mine (`rechedev9/*`, except the forks listed in `~/.claude/pr-gate.json`), run `pr-gate --body-file <file>` on the final commit before `gh pr create`. A repo's own `.claude/pr-gate.json` replaces the global rules in `~/.claude/pr-gate.json`. Pass `--attach <file>` for each screenshot or frame, and `--base origin/<base>` for a stacked PR. It runs the repo's checks and writes `## Owner review` at the top of the body; do not edit that section by hand. The PR hook refuses `gh pr create` until the gate has passed for that commit and that body.
+- When `pr-gate` blocks with something to verify, do that verification, write what you saw under Evidence and run it again. List under `## Not verified` only what cannot be verified from this PC.
+- A fix PR's body names the PR that introduced the bug (`**Regression from:**`) and the layer that should have caught it (`**Should have caught it:**`). `pr-gate` prints the format and blocks without it.
+- End the reply that opens a PR with the gate's verdict: whether I must review the PR, and each reason it gave.
+- After a new commit on an open PR, run `pr-gate` again and update the body with `gh pr edit --body-file`.
+- Write the body with the `mattpocock-skills:pr` skill; the PR hook refuses `gh pr create` until it is loaded. Every check in Evidence names its command or test, and says whether you saw it run or expect it to pass.
+- For a change visible in a web or desktop UI, capture screenshots (a web page at about 360 px and at desktop width). Attach them with `gh pr create --attach <file>` or `gh pr edit --attach <file>`, and keep them out of the commit.
+- Pass the body with `--body-file`. Reread it against `git diff origin/<base>...HEAD` before you publish, and check it with `gh pr view` after.
+
 ## Language and tools
 
 ### Reason

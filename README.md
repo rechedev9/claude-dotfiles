@@ -54,27 +54,38 @@ bun sync.ts apply
 | `claude/CLAUDE.md`     | The global instructions for every project.                                                           |
 | `claude/settings.json` | Settings: output style, language, effort per model, the status line, the marketplace and the plugin. |
 | `claude/statusline.sh` | The status line. Needs Bash, `git` and `jq`.                                                         |
-| `claude/hooks/`        | `skill-gates.ts`, the commit and PR gate below, and the SessionStart hook that herdr installs.       |
+| `claude/hooks/`        | `skill-gates.ts`, the PR hook below, and the SessionStart hook that herdr installs.                  |
 | `claude/skills/`       | My skills, plus `humanizer` and `scroll-page`, which are MIT forks with their `LICENSE`.             |
 | `claude/skills/gentle/` | A mod for the Desktop Code tab: dark pink theme, petal backdrop and the RSN pane (Status, Changes, TODO). `/gentle` opens the pane. |
-| `claude/scripts/`      | `trash` and `browser-tools`, with their `.cmd` and Bash launchers.                                   |
+| `claude/scripts/`      | `pr-gate`, `trash` and `browser-tools`, with their `.cmd` and Bash launchers.                        |
+| `claude/pr-gate.json`  | The global rules of the PR gate below, with `claude/pr-gate-risk.md`.                                |
 | `sync.ts`              | The script above. No dependencies.                                                                   |
 
 `settings.json` sets `permissions.defaultMode` to `bypassPermissions`. `apply` carries that to the PC where it runs. Its hook commands use the absolute path `C:\Users\reche\.claude\hooks`, so on another user or OS, edit them after `apply`.
 
-## The commit and PR gates
+## The PR gate
 
-`hooks/skill-gates.ts` runs before every Bash or PowerShell call and reads the session transcript.
+Every pull request in my repos passes a local gate before it opens, because the PRs get no hosted CI and I merge without reading the code. The gate says whether a PR needs my own review, and why.
 
-- `gh pr create`, `gh pr edit --body` and `gh api` writes to `/pulls` are blocked until the `pr-create` skill has loaded in the session.
-- `git commit` is blocked until `pre-commit-review` has loaded and `code-review`, `simplify` and `comment-sweep` ran in that order since the last successful commit. A commit that changes only docs (`.md`, `.mdx`, `.txt`, `.rst`) passes, and so does a commit in the same turn as `pr-create`.
+`pr-gate --body-file <file>` runs on the final commit:
 
-| Skill               | What it does                                                                                                              |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `pr-create`         | Runs the CI gate, then writes a PR body with the problem, the user impact, the evidence and the merge risk.               |
-| `pre-commit-review` | Runs `code-review high --fix`, `simplify` and `comment-sweep`, then verifies the change in a throwaway local environment. |
-| `comment-sweep`     | Deletes the comments that add nothing to the code.                                                                        |
-| `grok-review`       | An adversarial review by a second model through the Grok CLI.                                                             |
+1. It runs the repo's `check` script with the repo's package manager (`go vet ./...` in a Go repo without one), and `go test` on the Go packages the change touches. A failure blocks.
+2. A fix PR must say which PR caused the bug and which layer should have caught it. Without that, the gate blocks.
+3. A classifier (Claude Opus 5.5 through `claude -p`, with no tools) reads the diff, the PR body, `pr-gate-risk.md` and the repo's own `AGENTS.md`, `CLAUDE.md` or `README.md`. It answers `ok`, `verify` (the agent must produce the missing evidence and run the gate again, two rounds at most) or `owner`.
+4. It writes `## Owner review` at the top of the body with `**Needed:** yes` or `no` and each reason. The fixed reasons are a non-empty "Not verified" section, a one-way door, a repo with no `check` script, and the path rules in `pr-gate.json` (workflows and release, deploy and infrastructure, data migrations, the gate itself).
+
+`hooks/skill-gates.ts` runs before every Bash or PowerShell call. It blocks `gh pr create`, `gh pr edit --body` and `gh api` writes to `/pulls` until the `mattpocock-skills:pr` skill has loaded in the session. In a repo the gate covers, it also blocks `gh pr create` and a `gh pr edit` of the body until the gate has passed for that commit and that body file.
+
+| File                             | What it is                                                                                                  |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `claude/pr-gate.json`            | The global rules. `scope` names the GitHub owners the gate covers and the forks it leaves alone.            |
+| `claude/pr-gate-risk.md`         | What the classifier is told about my repos: where a mistake is expensive and what past bad merges looked like. |
+| `claude/scripts/pr-gate.ts`      | The CLI. `pr-gate replay --repo <owner/name>` measures a config against the merged PRs of a repo.           |
+| `claude/scripts/pr-gate-lib.ts`  | The logic, shared with the hook.                                                                            |
+
+A repo's own `.claude/pr-gate.json` replaces the global rules for that repo. To cover another owner or a fork, edit `scope` in `claude/pr-gate.json`.
+
+The gate needs Bun, `gh`, the `claude` CLI and `~/.claude/scripts` on the `PATH`. Its tests run with `cd ~/.claude && bun test hooks scripts`.
 
 ## What is not here
 

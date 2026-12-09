@@ -42,9 +42,17 @@
   "enabledPlugins": {
     "engineering@inline": false,
     "design@inline": false,
-    "pr-review-toolkit@inline": false
+    "pr-review-toolkit@inline": false,
+    "mattpocock-skills@mattpocock": true
   },
-  "extraKnownMarketplaces": {},
+  "extraKnownMarketplaces": {
+    "mattpocock": {
+      "source": {
+        "source": "github",
+        "repo": "mattpocock/skills"
+      }
+    }
+  },
   "outputStyle": "Concise",
   "language": "spanish",
   "modelSettings": {
