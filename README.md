@@ -68,7 +68,7 @@ bun sync.ts apply
 
 No hook enforces it. `hooks/skill-gates.ts` runs before every Bash or PowerShell call and blocks only `gh pr create`, `gh pr edit` of the title or body and `gh api` writes to `/pulls`, until the `mattpocock-skills:pr` skill has loaded in the session. Its tests run with `cd ~/.claude && bun test hooks`.
 
-`apply` never deletes, so a PC that had the old PR gate keeps `pr-gate.json`, `pr-gate-risk.md` and `scripts/pr-gate*` in `~/.claude`. Nothing uses them: delete them by hand.
+`apply` never deletes, so a PC that had the old PR gate keeps `pr-gate.json`, `pr-gate-risk.md` and `scripts/pr-gate*` in `~/.claude`. Nothing uses them: delete them by hand before the next `capture`, which would bring `scripts/pr-gate*` back.
 
 ## What is not here
 
