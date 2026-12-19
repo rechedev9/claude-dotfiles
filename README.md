@@ -64,7 +64,7 @@ bun sync.ts apply
 
 ## The review workflow
 
-`claude/CLAUDE.md` holds it. In my own repos, Claude runs `/verify` before each commit, has a new subagent run `/code-review` on each PR, fixes or answers the findings, and merges. It asks me first when a merge deploys to production, touches stored data or loosens these rules. A repo's own rules win.
+`claude/CLAUDE.md` holds it. In my own repos, Claude runs `/verify` before each commit, has a new subagent run `/code-review` on each PR, fixes or answers the findings, and merges. It asks me first before the risky merges that the file lists. A repo's own rules win.
 
 No hook enforces it. `hooks/skill-gates.ts` runs before every Bash or PowerShell call and blocks only `gh pr create`, `gh pr edit` of the title or body and `gh api` writes to `/pulls`, until the `mattpocock-skills:pr` skill has loaded in the session. Its tests run with `cd ~/.claude && bun test hooks`.
 
