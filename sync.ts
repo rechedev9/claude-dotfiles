@@ -25,8 +25,6 @@ const MACHINE = join(homedir(), ".claude");
 const ENTRIES = [
   "CLAUDE.md",
   "settings.json",
-  "pr-gate.json",
-  "pr-gate-risk.md",
   "hooks",
   "statusline.sh",
   "scripts",

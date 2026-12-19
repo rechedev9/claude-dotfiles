@@ -1,14 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import {
-  BODY_FILE_REQUIRED,
-  RECORD_NAME,
-  fileSha256,
-  findConfig,
-  gatedPrCalls,
-  readRecord,
-  recordDenial,
-} from "../scripts/pr-gate-lib.ts";
 
 type Gate = {
   skill: string;
@@ -30,12 +21,6 @@ const GATES: Gate[] = [
       ),
     ],
   },
-];
-
-// A cheap filter so other commands spawn nothing; gatedPrCalls then reads each gh call's own flags.
-const PR_GATE = [
-  command(String.raw`gh\s+pr\s+create\b`),
-  command(String.raw`gh\s+pr\s+edit\b.*\s(--body|--body-file|-b|-F)\b`),
 ];
 
 function get(value: unknown, key: string): unknown {
@@ -85,7 +70,6 @@ const transcripts = agentId
   ? [join(dirname(transcript), text(input, "session_id"), "subagents", `agent-${agentId}.jsonl`), transcript]
   : [transcript];
 
-let denied = false;
 for (const gate of GATES) {
   if (!gate.commands.some((pattern) => pattern.test(shellCommand))) continue;
   if (transcripts.some((path) => entries(path).some((entry) => loadsSkill(entry, gate.skill)))) continue;
@@ -98,62 +82,5 @@ for (const gate of GATES) {
       },
     }),
   );
-  denied = true;
   break;
-}
-
-function gitLines(cwd: string, ...args: string[]): string[] {
-  const result = Bun.spawnSync(["git", ...args], { cwd, stdout: "pipe", stderr: "pipe" });
-  if (!result.success) throw new Error(`git ${args.join(" ")} failed: ${result.stderr.toString().trim()}`);
-  return result.stdout.toString().trim().split(/\r?\n/);
-}
-
-function gitRepo(dir: string): { top: string; record: string } | null {
-  try {
-    const [top, record] = gitLines(dir, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-path", RECORD_NAME);
-    return { top, record };
-  } catch {
-    return null;
-  }
-}
-
-function origin(dir: string): string {
-  try {
-    return gitLines(dir, "remote", "get-url", "origin")[0];
-  } catch {
-    return "";
-  }
-}
-
-function prGateDenial(): string | null {
-  for (const call of gatedPrCalls(shellCommand, text(input, "cwd"))) {
-    const repo = gitRepo(call.dir);
-    if (!repo) continue;
-    try {
-      // The repo's own config, or the global one when its scope covers this repo.
-      if (!findConfig(repo.top, origin(call.dir))) continue;
-      const denial = call.body
-        ? recordDenial(readRecord(repo.record), gitLines(call.dir, "rev-parse", "HEAD")[0], fileSha256(call.body.path), call.body.arg)
-        : BODY_FILE_REQUIRED;
-      if (denial) return denial;
-    } catch (error) {
-      return `pr-gate: the check failed, so the command is blocked: ${error instanceof Error ? error.message : String(error)}`;
-    }
-  }
-  return null;
-}
-
-if (!denied && PR_GATE.some((pattern) => pattern.test(shellCommand))) {
-  const reason = prGateDenial();
-  if (reason) {
-    console.log(
-      JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: "PreToolUse",
-          permissionDecision: "deny",
-          permissionDecisionReason: reason,
-        },
-      }),
-    );
-  }
 }
